@@ -4,6 +4,7 @@
 #include <WiFiManager.h>
 #include <Preferences.h>
 #include <esp_timer.h>
+#include <esp_adc_cal.h>
 #include <driver/i2s.h>
 #include <math.h>
 #include "wavegen_page.h"
@@ -37,6 +38,8 @@ static constexpr float MIN_FREQUENCY_HZ = 0.5f;
 static constexpr float MAX_FREQUENCY_HZ = DAC_MAX_FREQUENCY_HZ;
 static constexpr uint8_t ADC_INPUT_PINS[] = {32, 33, 34, 35, 36, 39};
 static constexpr uint8_t ADC_SCOPE_CHANNELS = sizeof(ADC_INPUT_PINS) / sizeof(ADC_INPUT_PINS[0]);
+static constexpr uint32_t ADC_DEFAULT_VREF_MV = 1100;
+static esp_adc_cal_characteristics_t scopeAdcCalibration = {};
 static constexpr uint16_t SCOPE_BUFFER_LENGTH = 256;
 static constexpr uint16_t SCOPE_SAMPLE_PERIOD_MS = 5; // 200 frames/s across all ADC1 inputs
 static constexpr uint8_t PWM_INPUT_PINS[] = {4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 27, 32, 33, 34, 35, 36, 39};
@@ -367,6 +370,7 @@ static void IRAM_ATTR pwmCaptureIsr(void *argument) {
 }
 
 static void handleScopeRead() {
+  const bool reportMillivolts = server.arg("unit") == "mV";
   static uint16_t local[ADC_SCOPE_CHANNELS][SCOPE_BUFFER_LENGTH];
   uint16_t count;
   uint16_t writeIndex;
@@ -398,7 +402,8 @@ static void handleScopeRead() {
     json += ",\"samples\":[";
     for (uint16_t sample = 0; sample < count; ++sample) {
       if (sample) json += ',';
-      json += String(local[channel][(first + sample) % SCOPE_BUFFER_LENGTH]);
+      const uint16_t raw = local[channel][(first + sample) % SCOPE_BUFFER_LENGTH];
+      json += String(reportMillivolts ? esp_adc_cal_raw_to_voltage(raw, &scopeAdcCalibration) : raw);
     }
     json += "]}";
   }
@@ -786,6 +791,8 @@ void setup() {
 
   analogReadResolution(12);
   analogSetAttenuation(ADC_11db);
+  esp_adc_cal_characterize(ADC_UNIT_1, ADC_ATTEN_DB_12, ADC_WIDTH_BIT_12,
+                           ADC_DEFAULT_VREF_MV, &scopeAdcCalibration);
   for (uint8_t i = 0; i < ADC_SCOPE_CHANNELS; ++i) pinMode(ADC_INPUT_PINS[i], INPUT);
 
   // Hold both outputs at zero until the user enables them from the webpage.
