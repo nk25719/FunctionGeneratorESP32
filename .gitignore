@@ -6,3 +6,40 @@ __pycache__/
 .venv/
 
 dist/
+
+# Local project state & caches (KiCad 6+)
+*.kicad_prl
+fp-info-cache
+~*.lck
+.history/
+
+# Backups & autosaves
+*-backups/
+**/*-backups/*.zip
+_autosave-*
+\#auto_saved_files#
+*.000
+*.bak
+*.bck
+*.kicad_pcb-bak
+*.kicad_sch-bak
+*-cache*
+*-bak
+*-bak*
+*~
+~*
+*.tmp
+*-save.pro
+*-save.kicad_pcb
+
+# Generated netlists, autorouter, and BOM exports
+*.net
+*.dsn
+*.ses
+*.xml
+*.csv
+
+# Optional: Uncomment if you generate fabrication outputs via CI/scripts
+# gerbers/
+# production/
+# *.zip
